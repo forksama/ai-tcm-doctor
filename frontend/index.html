@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="theme-color" content="#F7F3EA">
+    <title>AI 老中医</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Noto+Sans+SC:wght@400;500&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/static/style.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <script defer src="/static/app.js"></script>
+</head>
+<body>
+<div class="app" x-data="app()" x-init="init()" x-cloak>
+
+    <!-- ═══ 顶栏 ═══ -->
+    <header class="topbar">
+        <div class="brand">
+            <svg class="brand-seal" viewBox="0 0 32 32" aria-hidden="true">
+                <rect x="2" y="2" width="28" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                <text x="16" y="22" text-anchor="middle" font-family="Noto Serif SC" font-weight="600" font-size="18">医</text>
+            </svg>
+            <span class="brand-name">AI 老中医</span>
+        </div>
+        <button class="topbar-btn" @click="reset()" x-show="currentStep > 0" title="重新开始">重来</button>
+    </header>
+
+    <!-- ═══ 进度轴 ═══ -->
+    <nav class="progress" x-show="currentStep > 0 && currentStep <= 6" aria-label="问诊进度">
+        <template x-for="(step, i) in progressSteps()" :key="i">
+            <div class="progress-node" :class="progressStateClass(i + 1)">
+                <span class="progress-dot"></span>
+                <span class="progress-label" x-text="step"></span>
+            </div>
+        </template>
+    </nav>
+
+    <!-- ═══ 主区域 ═══ -->
+    <main class="main">
+
+        <!-- ─── 欢迎页 (step 0) ─── -->
+        <section class="welcome" x-show="currentStep === 0">
+            <div class="ink-decoration" aria-hidden="true">
+                <svg viewBox="0 0 120 40">
+                    <path d="M5,20 Q40,5 60,20 T115,20" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h1 class="welcome-title">AI 老中医</h1>
+            <p class="welcome-sub">六步问诊 · 辨证调理</p>
+            <p class="welcome-desc">通过望闻问切的结构化问答，为您给出初步中医辨证与调理建议。<br>整个过程约 2 分钟，无需专业术语。</p>
+            <button class="btn-primary btn-large" @click="nextStep()">开始问诊</button>
+            <p class="disclaimer" x-text="config?.disclaimer"></p>
+        </section>
+
+        <!-- ─── Step 1 · 主诉抓取 ─── -->
+        <section class="step" x-show="currentStep === 1 && config" x-transition>
+            <h2 class="step-title" x-text="config?.chief_complaint?.title"></h2>
+            <p class="step-prompt" x-text="config?.chief_complaint?.prompt"></p>
+
+            <div class="option-grid">
+                <template x-for="opt in filteredChiefComplaints()" :key="opt.value">
+                    <button class="option-tile"
+                            :class="{active: answers.chief_complaint?.value === opt.value}"
+                            @click="selectChiefComplaint(opt)">
+                        <span class="option-tile-label" x-text="opt.label"></span>
+                    </button>
+                </template>
+            </div>
+
+            <div class="text-input-block" x-show="answers.chief_complaint?.value === 'other'">
+                <label class="field-label">请简要描述</label>
+                <textarea class="text-input"
+                          x-model="answers.custom_complaint"
+                          rows="3"
+                          placeholder="例如：最近总感觉腰酸、乏力"></textarea>
+            </div>
+        </section>
+
+        <!-- ─── Step 2-4 · 静态字段步骤（共用组件） ─── -->
+        <template x-for="stepKey in ['basic_profile', 'inspection', 'palpation']" :key="stepKey">
+            <section class="step"
+                     x-show="currentStep === config?.[stepKey]?.step_number && config"
+                     x-transition>
+                <h2 class="step-title" x-text="config?.[stepKey]?.title"></h2>
+                <p class="step-prompt" x-text="config?.[stepKey]?.prompt"></p>
+
+                <template x-for="field in config?.[stepKey]?.fields || []" :key="field.id">
+                    <div class="field-card" x-show="fieldVisible(field, stepKey)">
+                        <div class="field-label">
+                            <span x-text="field.label"></span>
+                            <span class="field-hint" x-show="field.hint" x-text="field.hint"></span>
+                        </div>
+                        <div class="option-row">
+                            <template x-for="opt in normalizeOptions(field.options)" :key="opt.value">
+                                <button class="option-chip"
+                                        :class="{active: answers[stepKey][field.id]?.value === opt.value}"
+                                        @click="selectField(stepKey, field.id, opt)">
+                                    <span x-text="opt.label"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </section>
+        </template>
+
+        <!-- ─── Step 5 · 十问精简（动态分支） ─── -->
+        <section class="step" x-show="currentStep === 5 && config" x-transition>
+            <h2 class="step-title" x-text="config?.inquiry?.title"></h2>
+            <p class="step-prompt" x-text="config?.inquiry?.prompt"></p>
+
+            <template x-for="field in getInquiryQuestions()" :key="field.id">
+                <div class="field-card" x-show="fieldVisible(field, 'inquiry')">
+                    <div class="field-label">
+                        <span x-text="field.label"></span>
+                        <span class="field-hint" x-show="field.hint" x-text="field.hint"></span>
+                    </div>
+
+                    <div class="option-row" x-show="field.type !== 'text_input'">
+                        <template x-for="opt in normalizeOptions(field.options)" :key="opt.value">
+                            <button class="option-chip"
+                                    :class="{active: isFieldSelected('inquiry', field.id, opt, field.multi)}"
+                                    @click="selectField('inquiry', field.id, opt, field.multi)">
+                                <span x-text="opt.label"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <textarea class="text-input"
+                              x-show="field.type === 'text_input'"
+                              x-model="answers.inquiry[field.id]"
+                              rows="2"
+                              :placeholder="field.placeholder || ''"></textarea>
+                </div>
+            </template>
+        </section>
+
+        <!-- ─── Step 6 · 处方笺 ─── -->
+        <section class="step diagnosis-step" x-show="currentStep === 6" x-transition>
+
+            <!-- 加载中 -->
+            <div class="loading" x-show="diagnosis.streaming && !diagnosis.content && !diagnosis.emergency">
+                <div class="ink-loader" aria-hidden="true"></div>
+                <p>正在为您辨证分析…</p>
+            </div>
+
+            <!-- 急诊页面 -->
+            <div class="emergency-card" x-show="diagnosis.emergency">
+                <h2 class="emergency-title" x-text="diagnosis.emergency?.title"></h2>
+                <p class="emergency-headline" x-text="diagnosis.emergency?.headline"></p>
+                <div class="emergency-body" x-html="renderEmergencyBody()"></div>
+                <div class="emergency-actions">
+                    <template x-for="action in diagnosis.emergency?.actions || []" :key="action.label">
+                        <button class="btn-emergency"
+                                :class="{'btn-primary': action.action === 'tel', 'btn-ghost': action.action === 'bypass'}"
+                                @click="handleEmergencyAction(action)">
+                            <span x-text="action.label"></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <!-- 处方笺 -->
+            <article class="prescription" x-show="diagnosis.content && !diagnosis.emergency">
+                <header class="prescription-header">
+                    <h2 class="prescription-title">四诊辨证</h2>
+                    <div class="prescription-seal">
+                        <svg viewBox="0 0 40 40" aria-hidden="true">
+                            <rect x="2" y="2" width="36" height="36" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <text x="20" y="27" text-anchor="middle" font-family="Noto Serif SC" font-weight="600" font-size="22">医</text>
+                        </svg>
+                    </div>
+                </header>
+                <div class="prescription-body" x-html="renderPrescription()"></div>
+                <footer class="prescription-footer">
+                    <span x-text="formattedTimestamp()"></span>
+                    <span class="prescription-mini-seal" aria-hidden="true">印</span>
+                </footer>
+            </article>
+
+            <!-- 完成后操作 -->
+            <div class="after-actions" x-show="diagnosis.content && !diagnosis.streaming && !diagnosis.emergency">
+                <button class="btn-ghost" @click="reset()">再问一次</button>
+                <button class="btn-ghost" @click="copyPrescription()">复制报告</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ═══ 底部导航 ═══ -->
+    <footer class="footer" x-show="currentStep > 0 && currentStep < 6">
+        <button class="btn-ghost" @click="prevStep()" x-show="currentStep > 1">上一步</button>
+        <div class="spacer"></div>
+        <button class="btn-primary"
+                @click="nextStep()"
+                :disabled="!canProceed()"
+                x-text="currentStep === 5 ? '生成辨证报告' : '下一步'"></button>
+    </footer>
+
+</div>
+</body>
+</html>
