@@ -1,0 +1,52 @@
+# MLX-LM LoRA training config for Qwen3-8B on ShenNong TCM
+#
+# Design principles (see .claude memory: project_finetuning_plan):
+#   - Light-touch LoRA (low rank, few layers, short training) to inject TCM
+#     domain knowledge without breaking the base model's instruction-following.
+#   - Training data is wrapped in Qwen chat template with a lightweight system
+#     prompt, so the model learns to attend to system prompts. At inference we
+#     swap in a strict four-section prompt for format enforcement.
+#   - mask_prompt=true ensures loss is computed only on assistant tokens.
+
+# Base model (4-bit quantized, pure text CausalLM)
+model: models/base/Qwen3-8B-4bit
+
+# Data directory (must contain train.jsonl + valid.jsonl)
+data: data/processed
+
+# Where LoRA adapters are saved
+adapter_path: models/adapter
+
+# Enable training (rather than eval/generate)
+train: true
+
+# ---- LoRA parameters ------------------------------------------------------
+fine_tune_type: lora
+lora_parameters:
+  rank: 8          # low rank preserves base instruction-following
+  scale: 20.0      # MLX's alpha equivalent (effective alpha = scale * rank = 160)
+  dropout: 0.05    # slight dropout to reduce over-fitting
+
+# Only apply LoRA to the last N transformer layers (out of 36 total in Qwen3-8B)
+num_layers: 12
+
+# Only compute loss on assistant tokens (not system/user prompt tokens)
+mask_prompt: true
+
+# ---- Training schedule ----------------------------------------------------
+batch_size: 2
+grad_accumulation_steps: 4      # effective batch = 8, memory validated at ~9 GB peak
+iters: 4000                      # ~16k samples seen (~25% of 64k train set)
+learning_rate: 5.0e-5
+max_seq_length: 2048             # covers p99 of samples (742 chars ≈ 1000 tokens)
+grad_checkpoint: true            # trades speed for memory — safe on 36GB
+seed: 42
+
+# Optimizer
+optimizer: adamw
+
+# ---- Monitoring & checkpointing -------------------------------------------
+steps_per_report: 25             # log train loss every 25 iters
+steps_per_eval: 250              # run valid loss every 250 iters
+val_batches: 25                  # eval on 25 batches of valid.jsonl
+save_every: 500                  # write adapter checkpoint every 500 iters
