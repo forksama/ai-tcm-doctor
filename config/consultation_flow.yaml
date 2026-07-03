@@ -106,15 +106,15 @@ basic_profile:
         - {value: autoimmune, label: 自身免疫病}
 
     - id: current_medications
-      label: 正在服用的西药
+      label: 正在服用的西药（若有）
       type: text_input
-      placeholder: 如无请填「无」；有则列出药名（尤其含降压 / 降糖 / 抗凝药）
+      placeholder: 有的话请列出药名，如降压药 / 降糖药 / 抗凝药；没有可留空
       hint: 中药与部分西药有相互作用，如华法林 + 丹参、阿司匹林 + 川芎等
 
     - id: allergies
-      label: 过敏史（药物 / 食物）
+      label: 过敏史（若有）
       type: text_input
-      placeholder: 如无请填「无」
+      placeholder: 有的话请填写，如青霉素 / 海鲜 / 花粉 等；没有可留空
 
     - id: weight_change
       label: 近期体重
