@@ -15,4 +15,7 @@ models/adapter_iter4000/0*_adapters.safetensors
 logs/
 *.jsonl.bak
 
+# GGUF files are large binary model weights, exclude from git.
+*.gguf
+
 .python-version
