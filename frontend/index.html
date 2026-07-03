@@ -11,11 +11,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Noto+Sans+SC:wght@400;500&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="/static/style.css">
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+    <!-- app.js MUST load before Alpine so alpine:init listener is registered
+         before Alpine auto-starts (Alpine 3 CDN starts synchronously when
+         document.readyState !== 'loading', which is true during defer). -->
     <script defer src="/static/app.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body>
-<div class="app" x-data="app()" x-init="init()" x-cloak>
+<div class="app" x-data="app" x-cloak>
 
     <!-- ═══ 顶栏 ═══ -->
     <header class="topbar">
@@ -77,6 +80,7 @@
                           x-model="answers.custom_complaint"
                           rows="3"
                           placeholder="例如：最近总感觉腰酸、乏力"></textarea>
+                <p class="input-disclaimer" x-text="config?.disclaimer_input_hint"></p>
             </div>
         </section>
 
@@ -182,6 +186,23 @@
                 </footer>
             </article>
 
+            <!-- 处方笺后置免责说明 -->
+            <aside class="prescription-disclaimer"
+                   x-show="diagnosis.content && !diagnosis.streaming && !diagnosis.emergency">
+                <div class="disclaimer-header">
+                    <svg class="disclaimer-icon" viewBox="0 0 20 20" aria-hidden="true">
+                        <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M10 6v4M10 13v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    </svg>
+                    <span x-text="config?.disclaimer_prescription?.title || '重要提示'"></span>
+                </div>
+                <ul class="disclaimer-list">
+                    <template x-for="point in config?.disclaimer_prescription?.points || []" :key="point">
+                        <li x-text="point"></li>
+                    </template>
+                </ul>
+            </aside>
+
             <!-- 完成后操作 -->
             <div class="after-actions" x-show="diagnosis.content && !diagnosis.streaming && !diagnosis.emergency">
                 <button class="btn-ghost" @click="reset()">再问一次</button>
@@ -194,7 +215,7 @@
     <!-- ═══ 底部导航 ═══ -->
     <footer class="footer" x-show="currentStep > 0 && currentStep < 6">
         <button class="btn-ghost" @click="prevStep()" x-show="currentStep > 1">上一步</button>
-        <div class="spacer"></div>
+        <div class="footer-note" x-text="config?.disclaimer_footer_short"></div>
         <button class="btn-primary"
                 @click="nextStep()"
                 :disabled="!canProceed()"

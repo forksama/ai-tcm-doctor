@@ -2,8 +2,11 @@
  * AI 老中医 · Alpine.js 应用逻辑
  * ══════════════════════════════════════════════════════════════════════ */
 
-function app() {
-    return {
+// 用 alpine:init 事件在 Alpine 启动前注册 data provider，
+// 避免 defer script 加载时序导致的 "app is not defined" 错误。
+document.addEventListener('alpine:init', () => {
+    console.log('[AI 老中医] Alpine.init fired, registering app data');
+    window.Alpine.data('app', () => ({
         // ── 状态 ──────────────────────────────────────────────────
         config: null,
         currentStep: 0,      // 0=欢迎, 1-6=六步
@@ -206,15 +209,17 @@ function app() {
             }
             if (!dataStr) return;
 
+            // All events now carry JSON-encoded payload (fix for SSE '\n' framing bug)
+            let parsed;
+            try { parsed = JSON.parse(dataStr); }
+            catch (e) { console.error('SSE parse error:', e, dataStr); return; }
+
             if (event === 'token') {
-                this.diagnosis.content += dataStr;
+                this.diagnosis.content += parsed;
             } else if (event === 'emergency') {
-                try { this.diagnosis.emergency = JSON.parse(dataStr); } catch (e) { console.error(e); }
+                this.diagnosis.emergency = parsed;
             } else if (event === 'error') {
-                try {
-                    const err = JSON.parse(dataStr);
-                    this.diagnosis.content = '⚠️ 错误：' + err.message;
-                } catch (e) { }
+                this.diagnosis.content = '⚠️ 错误：' + (parsed?.message || dataStr);
             } else if (event === 'done') {
                 this.diagnosis.streaming = false;
             }
@@ -282,8 +287,8 @@ function app() {
                 alert('复制失败：' + e.message);
             }
         },
-    };
-}
+    }));
+});
 
 function initAnswers() {
     return {
@@ -295,3 +300,5 @@ function initAnswers() {
         inquiry: {},
     };
 }
+
+console.log('[AI 老中医] app.js loaded, waiting for alpine:init');
