@@ -415,6 +415,21 @@ body {
     margin: 4px 0;
 }
 
+/* ═══ 内联警告（未成年/妊娠等触发条件下显示）═══ */
+.inline-warning {
+    margin: 14px 0 4px;
+    padding: 14px 16px;
+    background: color-mix(in oklab, var(--rouge) 6%, var(--surface));
+    border-left: 3px solid var(--rouge);
+    border-radius: 6px;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.7;
+}
+.inline-warning p {
+    margin: 0;
+}
+
 /* ═══ 处方笺 ═══ */
 .diagnosis-step { padding-bottom: 20px; }
 

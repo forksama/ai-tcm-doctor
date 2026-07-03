@@ -33,7 +33,8 @@ def scan(user_input: dict[str, Any]) -> dict[str, str] | None:
 
     Returns:
         None if no red-line matched (safe to proceed to LLM).
-        Otherwise a dict with 'category', 'matched', 'icd_hint' fields.
+        Otherwise a dict with 'category', 'matched', 'icd_hint', 'action' fields.
+        'action' defaults to 'emergency' but can be 'mental_health' etc. per rule.
     """
     cfg = load_red_lines()
     all_text = "\n".join(_walk_strings(user_input))
@@ -43,6 +44,7 @@ def scan(user_input: dict[str, Any]) -> dict[str, str] | None:
     for rule in cfg["red_lines"]:
         category = rule["category"]
         icd_hint = rule.get("icd_hint", "")
+        action = rule.get("action", "emergency")
 
         for kw in rule.get("keywords", []):
             if kw in all_text:
@@ -51,6 +53,7 @@ def scan(user_input: dict[str, Any]) -> dict[str, str] | None:
                     "matched": kw,
                     "icd_hint": icd_hint,
                     "match_type": "keyword",
+                    "action": action,
                 }
 
         for pattern in rule.get("regex", []):
@@ -61,15 +64,26 @@ def scan(user_input: dict[str, Any]) -> dict[str, str] | None:
                     "matched": m.group(0),
                     "icd_hint": icd_hint,
                     "match_type": "regex",
+                    "action": action,
                 }
 
     return None
 
 
 def build_emergency_response(hit: dict[str, str]) -> dict[str, Any]:
-    """Render the emergency_page template with the matched category filled in."""
+    """Render the appropriate page template based on the hit's action type.
+
+    Actions:
+      - 'emergency' (default) → emergency_page (ED / 120)
+      - 'mental_health'       → mental_health_page (crisis hotlines)
+    """
     cfg = load_red_lines()
-    page = cfg["emergency_page"]
+    action = hit.get("action", "emergency")
+
+    page_key = {
+        "mental_health": "mental_health_page",
+    }.get(action, "emergency_page")
+    page = cfg.get(page_key) or cfg["emergency_page"]
 
     body = page["body"]
     body = body.replace("{{category}}", hit["category"])
@@ -77,6 +91,7 @@ def build_emergency_response(hit: dict[str, str]) -> dict[str, Any]:
 
     return {
         "type": "emergency",
+        "action_type": action,
         "title": page["title"],
         "headline": page["headline"],
         "body": body,

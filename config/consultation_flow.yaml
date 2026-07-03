@@ -2,9 +2,9 @@
 # 修改此文件即可增删主诉、调整问诊表、修改选项，无需改代码。
 # 前端启动时 GET /api/config 拉取本文件，动态渲染六步 UI。
 
-version: 1
+version: 2
 
-# 分级免责提示：不同场景显示不同粒度的免责说明
+# ═══ 分级免责提示 ═══
 disclaimer: 本工具仅供健康知识参考，不构成医疗建议、诊断或治疗方案。急诊症状请立即就医或拨打 120。
 
 disclaimer_input_hint: |
@@ -20,11 +20,20 @@ disclaimer_prescription:
     - 症状加重或持续，请及时线下就医
     - 本报告不作为用药或治疗依据
 
+disclaimer_pediatric: |
+  未成年患者用药需格外谨慎。本报告仅提供食疗与起居调理建议，
+  中成药与穴位刺激类建议**不适用于儿童**，请务必咨询儿科或中医儿科医师。
+
+disclaimer_pregnancy: |
+  ⚠️ 您标识为妊娠 / 备孕 / 哺乳状态。**大量中药与中成药在妊娠期禁用或慎用**
+  （如活血化瘀、通经下气类）。本报告仅供参考，任何用药前必须咨询产科或中医
+  妇科医师。
+
 disclaimer_footer_short: 仅供参考 · 不构成医疗建议
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
 # 第 1 步 · 主诉抓取
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
 chief_complaint:
   title: 主诉抓取
   step_number: 1
@@ -36,24 +45,25 @@ chief_complaint:
     - {value: fatigue, label: 疲劳乏力}
     - {value: cold, label: 感冒 / 咳嗽}
     - {value: headache, label: 头疼 / 头晕}
-    - {value: menstrual, label: 月经问题, show_if: {gender: female}}
+    - {value: menstrual, label: 月经问题}
     - {value: skin, label: 皮肤问题}
     - {value: mood, label: 情绪烦躁}
     - {value: other, label: 其他, type: text_input, placeholder: 简单描述您的困扰}
 
-# ============================================================
-# 第 2 步 · 基础画像
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
+# 第 2 步 · 基础画像 + 安全问诊（P0）
+# ═══════════════════════════════════════════════════════════════════════
 basic_profile:
   title: 基础画像
   step_number: 2
-  prompt: 了解一下您的基本情况
+  prompt: 了解一下您的基本情况，以便更精准地辨证
   fields:
     - id: gender
       label: 性别
       options:
         - {value: male, label: 男}
         - {value: female, label: 女}
+
     - id: age_range
       label: 年龄段
       options:
@@ -61,20 +71,66 @@ basic_profile:
         - {value: "18_30", label: 18-30}
         - {value: "30_50", label: 30-50}
         - {value: "over_50", label: 50 以上}
+
     - id: body_type
       label: 体型
       options: [偏瘦, 中等, 偏胖]
+
     - id: duration
-      label: 持续时间
+      label: 本次不适持续时间
       options: [今天, 近一周, 近一月, 慢性问题]
 
-# ============================================================
+    # ─── P0 安全字段（新增）───
+    - id: pregnancy_status
+      label: 妊娠 / 哺乳状态
+      show_if: {gender: female, age_range: ["18_30", "30_50"]}
+      options:
+        - {value: none, label: 未孕 / 不适用}
+        - {value: planning, label: 备孕中}
+        - {value: pregnant, label: 已怀孕}
+        - {value: lactating, label: 哺乳期}
+        - {value: unsure, label: 不确定}
+
+    - id: chronic_conditions
+      label: 慢性病史（可多选）
+      multi: true
+      options:
+        - {value: none, label: 无}
+        - {value: hypertension, label: 高血压}
+        - {value: diabetes, label: 糖尿病}
+        - {value: heart, label: 心脏病}
+        - {value: liver, label: 肝病}
+        - {value: kidney, label: 肾病}
+        - {value: thyroid, label: 甲状腺}
+        - {value: cancer, label: 肿瘤史}
+        - {value: autoimmune, label: 自身免疫病}
+
+    - id: current_medications
+      label: 正在服用的西药
+      type: text_input
+      placeholder: 如无请填「无」；有则列出药名（尤其含降压 / 降糖 / 抗凝药）
+      hint: 中药与部分西药有相互作用，如华法林 + 丹参、阿司匹林 + 川芎等
+
+    - id: allergies
+      label: 过敏史（药物 / 食物）
+      type: text_input
+      placeholder: 如无请填「无」
+
+    - id: weight_change
+      label: 近期体重
+      options:
+        - {value: stable, label: 无明显变化}
+        - {value: gain, label: 增加}
+        - {value: mild_loss, label: 轻度减轻}
+        - {value: rapid_loss, label: 半年内下降 >5%}
+
+# ═══════════════════════════════════════════════════════════════════════
 # 第 3 步 · 望诊代偿
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
 inspection:
   title: 望诊代偿
   step_number: 3
-  prompt: 请照下镜子，伸出舌头看 3 秒，告诉我您看到的
+  prompt: 请照镜子看一看，感受一下自己整体状态
   fields:
     - id: tongue_color
       label: 舌色
@@ -85,14 +141,20 @@ inspection:
     - id: shape
       label: 舌形（看边缘）
       options: [正常, 胖大 / 边缘有牙印, 瘦薄, 有裂纹]
+    - id: complexion
+      label: 面色
+      options: [苍白无华, 萎黄, 潮红 / 面红, 晦暗, 青紫, 正常红润]
+    - id: spirit
+      label: 精神状态
+      options: [精神饱满, 疲倦少神, 烦躁不安, 淡漠寡言]
 
-# ============================================================
-# 第 4 步 · 切诊代偿
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
+# 第 4 步 · 切诊代偿 + 闻诊补充
+# ═══════════════════════════════════════════════════════════════════════
 palpation:
   title: 切诊代偿
   step_number: 4
-  prompt: 再感受一下身体
+  prompt: 再感受一下身体的整体状态
   fields:
     - id: limb_temp
       label: 手脚温度
@@ -103,17 +165,32 @@ palpation:
     - id: energy
       label: 精力
       options: [早上起来精神好, 一直疲劳, 下午容易累]
+    - id: sweat
+      label: 出汗情况
+      options:
+        - {value: none, label: 无明显异常}
+        - {value: self_sweat, label: 自汗（白天动则出）}
+        - {value: night_sweat, label: 盗汗（夜间）}
+        - {value: local_sweat, label: 局部多汗（手心 / 头面）}
+      hint: 中医"二问汗"关键辨证信号
+    - id: thirst
+      label: 口渴与饮水
+      options:
+        - {value: none, label: 不怎么渴}
+        - {value: warm_water, label: 口渴喜温饮}
+        - {value: cold_water, label: 口渴喜冷饮}
+        - {value: dry_no_drink, label: 口干但不想喝}
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
 # 第 5 步 · 十问精简（按主诉动态分支）
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
 inquiry:
   title: 十问精简
   step_number: 5
   prompt: 最后几个针对性的问题
 
-  # 未定义主诉走 default（通用五问）
   branches:
+    # ─── 失眠 ───
     insomnia:
       - id: sleep_pattern
         label: 睡眠情况
@@ -136,6 +213,7 @@ inquiry:
         options: [周期正常, 量少色淡, 量多色暗, 推迟, 已闭经]
         show_if: {gender: female}
 
+    # ─── 胃肠 ───
     digestive:
       - id: symptom_type
         label: 主要不适
@@ -155,6 +233,7 @@ inquiry:
         label: 食欲
         options: [好, 差, 一般]
 
+    # ─── 疲劳 ───
     fatigue:
       - id: fatigue_pattern
         label: 疲劳规律
@@ -162,17 +241,138 @@ inquiry:
       - id: sleep_quality
         label: 睡眠质量
         options: [好, 差, 一般]
-      - id: sweat
-        label: 出汗情况
-        options: [容易出汗, 不出汗, 盗汗（夜间）, 正常]
       - id: appetite
         label: 食欲
         options: [好, 差, 一般]
-      - id: complexion
-        label: 面色
-        options: [苍白, 萎黄, 潮红, 正常]
+      - id: heart_symptom
+        label: 有无心悸 / 气短
+        options: [有心悸, 有气短, 都有, 无]
+      - id: lower_back
+        label: 腰膝
+        options: [酸软, 冷痛, 正常]
 
-    # 兜底：其他主诉走通用问诊
+    # ─── 感冒 / 咳嗽 ───
+    cold:
+      - id: cold_heat_pattern
+        label: 恶寒发热轻重
+        options: [恶寒重发热轻, 发热重恶寒轻, 只发热不恶寒, 无明显发热]
+        hint: 风寒 vs 风热的关键
+      - id: sweat_status
+        label: 有汗无汗
+        options: [无汗, 微汗, 大汗]
+      - id: nasal_discharge
+        label: 鼻涕
+        options: [清稀, 黄稠, 时清时黄, 无鼻涕]
+      - id: phlegm
+        label: 痰的性状
+        options: [白稀痰, 黄稠痰, 少痰或无痰, 干咳]
+      - id: throat
+        label: 咽喉
+        options: [咽痒, 咽痛, 咽干, 无异常]
+      - id: cough_pattern
+        label: 咳嗽特点
+        options: [无咳, 阵咳, 夜间加重, 遇冷加重, 一直咳]
+
+    # ─── 头痛 / 头晕 ───
+    headache:
+      - id: pain_location
+        label: 头痛部位
+        options: [前额, 两侧太阳穴, 巅顶（头顶）, 后枕（脖子后）, 全头]
+        hint: 对应阳明 / 少阳 / 厥阴 / 太阳经
+      - id: pain_quality
+        label: 疼痛性质
+        options: [胀痛, 刺痛 / 针扎样, 空痛（隐隐作痛）, 重痛（如裹）]
+      - id: trigger
+        label: 加重诱因
+        options: [情绪紧张, 疲劳, 受凉, 天气变化, 月经前后, 无明显规律]
+      - id: nausea
+        label: 伴恶心 / 呕吐
+        options: [有恶心, 有呕吐, 都有, 无]
+      - id: dizziness
+        label: 头晕伴发
+        options: [无, 天旋地转, 头重脚轻, 昏沉]
+
+    # ─── 月经问题 ───
+    menstrual:
+      - id: cycle_length
+        label: 月经周期
+        options: [规律（28±3 天）, 偏短（<21 天）, 偏长（>35 天）, 不规律]
+      - id: flow_amount
+        label: 经量
+        options: [正常, 偏少, 偏多, 时多时少]
+      - id: flow_color
+        label: 经色
+        options: [鲜红, 淡红, 暗红, 紫黑]
+      - id: clots
+        label: 血块
+        options: [无, 少量, 大量, 大血块]
+      - id: dysmenorrhea
+        label: 痛经
+        options:
+          - {value: none, label: 无}
+          - {value: before, label: 经前痛}
+          - {value: during, label: 经期痛}
+          - {value: after, label: 经后痛}
+      - id: discharge
+        label: 白带
+        options: [正常, 量多清稀, 量多色黄, 量少干涩, 有异味]
+      - id: pms_symptoms
+        label: 经前伴随
+        options: [乳房胀痛, 情绪波动, 头痛, 腹泻, 无特别]
+        multi: true
+
+    # ─── 皮肤问题 ───
+    skin:
+      - id: skin_location
+        label: 主要部位
+        options: [面部, 躯干, 四肢, 头皮, 全身]
+        multi: true
+      - id: skin_color
+        label: 皮损颜色
+        options: [红, 淡白, 暗紫, 淡黄, 无特殊颜色]
+      - id: skin_sensation
+        label: 感觉
+        options: [瘙痒, 疼痛, 灼热, 麻木, 无特殊]
+        multi: true
+      - id: skin_form
+        label: 皮损形态
+        options: [干燥脱屑, 渗液, 起皮疹, 起水疱, 硬结]
+      - id: skin_trigger
+        label: 诱发因素
+        options: [食物, 接触物, 情绪, 天气冷热, 经期前后, 无明显]
+
+    # ─── 情绪烦躁 ───
+    mood:
+      - id: mood_type
+        label: 主导情绪
+        options:
+          - {value: yu, label: 郁闷 / 压抑}
+          - {value: nu, label: 易怒 / 烦躁}
+          - {value: bei, label: 悲伤 / 想哭}
+          - {value: jing, label: 惊恐 / 易惊}
+        multi: true
+      - id: chest_bloat
+        label: 胸胁胀满
+        options: [无, 偶有, 经常]
+      - id: sighing
+        label: 叹息
+        options: [无, 偶尔, 频繁]
+      - id: sleep_related
+        label: 情绪与睡眠
+        options: [睡眠正常, 入睡困难, 易醒多梦, 早醒]
+      - id: menstrual_related
+        label: 情绪与月经关联
+        options: [无关, 经前明显, 经期缓解, 与月经周期同步]
+        show_if: {gender: female}
+      - id: self_harm_thoughts
+        label: 近期是否有伤害自己的念头
+        options:
+          - {value: none, label: 无}
+          - {value: passive, label: 觉得"不如死了算了"}
+          - {value: active, label: 有过想自杀或自伤}
+        hint: 请如实回答。若选后两项，我们会引导至专业心理援助。
+
+    # ─── 兜底：其他主诉走通用问诊 ───
     default:
       - id: main_symptoms
         label: 主要症状描述
@@ -192,9 +392,9 @@ inquiry:
         label: 情绪
         options: [压力大, 易怒, 低落, 还好]
 
-# ============================================================
-# 第 6 步 · 辨证输出（前端渲染为处方笺，模型直出）
-# ============================================================
+# ═══════════════════════════════════════════════════════════════════════
+# 第 6 步 · 辨证输出
+# ═══════════════════════════════════════════════════════════════════════
 diagnosis:
   title: 辨证报告
   step_number: 6

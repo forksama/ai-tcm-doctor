@@ -62,16 +62,28 @@ document.addEventListener('alpine:init', () => {
                 if (cc.value === 'other') return this.answers.custom_complaint.trim().length > 0;
                 return true;
             }
-            if (s === 2) return Object.keys(this.answers.basic_profile).length >= 4;
-            if (s === 3) return Object.keys(this.answers.inspection).length >= 3;
-            if (s === 4) return Object.keys(this.answers.palpation).length >= 3;
+            // Step 2: 核心 4 项必答（gender / age_range / body_type / duration）；
+            // 安全类字段（pregnancy/chronic/meds/allergies/weight）建议但不强制。
+            if (s === 2) {
+                const core = ['gender', 'age_range', 'body_type', 'duration'];
+                return core.every(k => this.answers.basic_profile[k] !== undefined
+                                   && this.answers.basic_profile[k] !== '');
+            }
+            if (s === 3) {
+                const core = ['tongue_color', 'coating', 'shape'];
+                return core.every(k => this.answers.inspection[k]);
+            }
+            if (s === 4) {
+                const core = ['limb_temp', 'cold_heat', 'energy'];
+                return core.every(k => this.answers.palpation[k]);
+            }
             if (s === 5) {
                 const required = this.getInquiryQuestions().length;
                 const filled = Object.values(this.answers.inquiry).filter(v => {
                     if (Array.isArray(v)) return v.length > 0;
                     return v !== null && v !== undefined && v !== '';
                 }).length;
-                return filled >= Math.min(required, 3); // 至少答 3 题就能提交
+                return filled >= Math.min(required, 3);
             }
             return true;
         },
@@ -99,11 +111,19 @@ document.addEventListener('alpine:init', () => {
         },
 
         fieldVisible(field, stepKey) {
+            // 支持 show_if 中的两种取值：
+            //   {gender: female}                          → 精确匹配
+            //   {age_range: ["18_30", "30_50"]}          → 数组表示 in-list
+            // 依赖字段必须已经在同一步或之前步骤答过，且落在 basic_profile 里
             if (!field.show_if) return true;
             for (const [k, v] of Object.entries(field.show_if)) {
-                // 目前只支持 gender 依赖
-                const answered = this.answers.basic_profile[k];
-                if (!answered || answered.value !== v) return false;
+                const answered = this.answers.basic_profile[k]?.value;
+                if (answered === undefined || answered === null) return false;
+                if (Array.isArray(v)) {
+                    if (!v.includes(answered)) return false;
+                } else {
+                    if (answered !== v) return false;
+                }
             }
             return true;
         },

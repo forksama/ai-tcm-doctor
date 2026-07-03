@@ -84,7 +84,7 @@
             </div>
         </section>
 
-        <!-- ─── Step 2-4 · 静态字段步骤（共用组件） ─── -->
+        <!-- ─── Step 2-4 · 静态字段步骤（共用组件，支持 multi / text_input）─── -->
         <template x-for="stepKey in ['basic_profile', 'inspection', 'palpation']" :key="stepKey">
             <section class="step"
                      x-show="currentStep === config?.[stepKey]?.step_number && config"
@@ -98,17 +98,37 @@
                             <span x-text="field.label"></span>
                             <span class="field-hint" x-show="field.hint" x-text="field.hint"></span>
                         </div>
-                        <div class="option-row">
+
+                        <!-- 单选 / 多选：胶囊按钮 -->
+                        <div class="option-row" x-show="field.type !== 'text_input'">
                             <template x-for="opt in normalizeOptions(field.options)" :key="opt.value">
                                 <button class="option-chip"
-                                        :class="{active: answers[stepKey][field.id]?.value === opt.value}"
-                                        @click="selectField(stepKey, field.id, opt)">
+                                        :class="{active: isFieldSelected(stepKey, field.id, opt, field.multi)}"
+                                        @click="selectField(stepKey, field.id, opt, field.multi)">
                                     <span x-text="opt.label"></span>
                                 </button>
                             </template>
                         </div>
+
+                        <!-- 自由输入 -->
+                        <textarea class="text-input"
+                                  x-show="field.type === 'text_input'"
+                                  :placeholder="field.placeholder || ''"
+                                  rows="2"
+                                  @input="answers[stepKey][field.id] = $event.target.value"
+                                  :value="typeof answers[stepKey][field.id] === 'string' ? answers[stepKey][field.id] : ''"></textarea>
                     </div>
                 </template>
+
+                <!-- 特殊显示：儿童 / 妊娠提示（配置驱动） -->
+                <aside class="inline-warning"
+                       x-show="stepKey === 'basic_profile' && answers.basic_profile.age_range?.value === 'under_18' && config?.disclaimer_pediatric">
+                    <p x-text="config.disclaimer_pediatric"></p>
+                </aside>
+                <aside class="inline-warning"
+                       x-show="stepKey === 'basic_profile' && ['pregnant','planning','lactating','unsure'].includes(answers.basic_profile.pregnancy_status?.value) && config?.disclaimer_pregnancy">
+                    <p x-text="config.disclaimer_pregnancy"></p>
+                </aside>
             </section>
         </template>
 
